@@ -1,0 +1,72 @@
+const fs = require('fs');
+const pdfParse = require('pdf-parse');
+const { program } = require('commander');
+const chalk = require('chalk').default;
+
+async function parsePDF(filePath) {
+  try {
+    const dataBuffer = fs.readFileSync(filePath);
+    const PDFParser = new pdfParse.PDFParse({ data: dataBuffer });
+    const textResult = await PDFParser.getText();
+    return textResult.text;
+  } catch (error) {
+    console.error(chalk.red(`Error parsing PDF file ${filePath}: ${error.message}`));
+    process.exit(1);
+  }
+}
+
+function comparePDFs(text1, text2) {
+  const lines1 = text1.split('\n');
+  const lines2 = text2.split('\n');
+  const differences = [];
+
+  const maxLines = Math.max(lines1.length, lines2.length);
+
+  for (let i = 0; i < maxLines; i++) {
+    const line1 = lines1[i] || '';
+    const line2 = lines2[i] || '';
+
+    if (line1 !== line2) {
+      differences.push({
+        line: i + 1,
+        file1: line1,
+        file2: line2
+      });
+    }
+  }
+
+  return differences;
+}
+
+function displayDifferences(differences, file1, file2) {
+  if (differences.length === 0) {
+    console.log(chalk.green('No differences found between the PDF files.'));
+    return;
+  }
+
+  console.log(chalk.yellow(`Found ${differences.length} differences between ${file1} and ${file2}:`));
+  console.log('');
+
+  differences.forEach(diff => {
+    console.log(chalk.cyan(`Line ${diff.line}:`));
+    console.log(chalk.red(`  ${file1}: ${diff.file1}`));
+    console.log(chalk.green(`  ${file2}: ${diff.file2}`));
+    console.log('');
+  });
+}
+
+program
+  .version('1.0.0')
+  .description('Compare two PDF files and show differences')
+  .arguments('<file1> <file2>')
+  .action(async (file1, file2) => {
+    console.log(chalk.blue(`Comparing ${file1} and ${file2}...`));
+    
+    const text1 = await parsePDF(file1);
+    const text2 = await parsePDF(file2);
+    
+    const differences = comparePDFs(text1, text2);
+    displayDifferences(differences, file1, file2);
+  });
+
+program.parse(process.argv);
